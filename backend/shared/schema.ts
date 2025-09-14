@@ -12,13 +12,12 @@ export const sessions = pgTable(
     expire: timestamp("expire").notNull(),
   },
   (table) => ({
-    // Retorna um objeto em vez de array
     expireIdx: index("IDX_session_expire").on(table.expire),
   })
 );
 
 export const users = pgTable("users", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  id: varchar("id").primaryKey(),
   email: varchar("email").unique(),
   firstName: varchar("first_name"),
   lastName: varchar("last_name"),
@@ -49,7 +48,7 @@ export const users = pgTable("users", {
 
 // Simplified Rides table
 export const rides = pgTable("rides", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  id: varchar("id").primaryKey(),
   driverId: varchar("driver_id").references(() => users.id),
   fromLocation: varchar("from_location", { length: 255 }).notNull(),
   toLocation: varchar("to_location", { length: 255 }).notNull(),
@@ -61,10 +60,11 @@ export const rides = pgTable("rides", {
   additionalInfo: text("additional_info"),
   status: varchar("status", { length: 20 }).default("active"),
   createdAt: timestamp("created_at").defaultNow(),
+type: varchar("type", { length: 20 }).default('regular'), // ← Nova coluna
 });
 
 export const accommodations = pgTable("accommodations", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  id: varchar("id").primaryKey(),
   name: text("name").notNull(),
   type: text("type").notNull(),
   hostId: varchar("host_id").references(() => users.id),
@@ -90,7 +90,7 @@ export const accommodations = pgTable("accommodations", {
 
 // Ratings table for all user types
 export const ratings = pgTable("ratings", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  id: varchar("id").primaryKey(),
   fromUserId: varchar("from_user_id").references(() => users.id),
   toUserId: varchar("to_user_id").references(() => users.id),
   rating: integer("rating").notNull(),
@@ -102,7 +102,7 @@ export const ratings = pgTable("ratings", {
 
 // Chat rooms table
 export const chatRooms = pgTable("chat_rooms", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  id: varchar("id").primaryKey(),
   participantOneId: varchar("participant_one_id").references(() => users.id).notNull(),
   participantTwoId: varchar("participant_two_id").references(() => users.id).notNull(),
   bookingId: varchar("booking_id"),
@@ -116,7 +116,7 @@ export const chatRooms = pgTable("chat_rooms", {
 
 // Chat messages table
 export const chatMessages = pgTable("chat_messages", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  id: varchar("id").primaryKey(),
   chatRoomId: varchar("chat_room_id").references(() => chatRooms.id).notNull(),
   fromUserId: varchar("from_user_id").references(() => users.id),
   toUserId: varchar("to_user_id").references(() => users.id),
@@ -129,7 +129,7 @@ export const chatMessages = pgTable("chat_messages", {
 
 // Admin actions table
 export const adminActions = pgTable("admin_actions", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  id: varchar("id").primaryKey(),
   adminId: varchar("admin_id").references(() => users.id),
   targetUserId: varchar("target_user_id").references(() => users.id),
   action: text("action").notNull(),
@@ -142,7 +142,7 @@ export const adminActions = pgTable("admin_actions", {
 
 // Price regulations table
 export const priceRegulations = pgTable("price_regulations", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  id: varchar("id").primaryKey(),
   rideType: text("ride_type").notNull(),
   minPricePerKm: decimal("min_price_per_km", { precision: 8, scale: 2 }).notNull(),
   maxPricePerKm: decimal("max_price_per_km", { precision: 8, scale: 2 }).notNull(),
@@ -154,7 +154,7 @@ export const priceRegulations = pgTable("price_regulations", {
 
 // Price negotiation requests
 export const priceNegotiations = pgTable("price_negotiations", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  id: varchar("id").primaryKey(),
   rideId: varchar("ride_id").references(() => rides.id),
   passengerId: varchar("passenger_id").references(() => users.id),
   driverId: varchar("driver_id").references(() => users.id),
@@ -170,7 +170,7 @@ export const priceNegotiations = pgTable("price_negotiations", {
 
 // Pickup requests for en-route pickups
 export const pickupRequests = pgTable("pickup_requests", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  id: varchar("id").primaryKey(),
   rideId: varchar("ride_id").references(() => rides.id),
   passengerId: varchar("passenger_id").references(() => users.id),
   driverId: varchar("driver_id").references(() => users.id),
@@ -191,7 +191,7 @@ export const pickupRequests = pgTable("pickup_requests", {
 
 // CONSOLIDATED: Payments table
 export const payments = pgTable("payments", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  id: varchar("id").primaryKey(),
   bookingId: varchar("booking_id").references(() => bookings.id),
   userId: varchar("user_id").references(() => users.id),
   serviceType: text("service_type").notNull(),
@@ -212,7 +212,7 @@ export const payments = pgTable("payments", {
 
 // Simplified Bookings table
 export const bookings = pgTable("bookings", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  id: varchar("id").primaryKey(),
   rideId: varchar("ride_id").references(() => rides.id),
   passengerId: varchar("passenger_id").references(() => users.id),
   accommodationId: varchar("accommodation_id").references(() => accommodations.id),
@@ -232,7 +232,7 @@ export const bookings = pgTable("bookings", {
 
 // Driver statistics
 export const driverStats = pgTable("driver_stats", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  id: varchar("id").primaryKey(),
   driverId: varchar("driver_id").references(() => users.id).unique(),
   totalRides: integer("total_rides").default(0),
   totalDistance: decimal("total_distance", { precision: 10, scale: 2 }).default("0.00"),
@@ -248,7 +248,7 @@ export const driverStats = pgTable("driver_stats", {
 
 // Events and Fairs System
 export const eventManagers = pgTable("event_managers", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  id: varchar("id").primaryKey(),
   userId: varchar("user_id").references(() => users.id),
   companyName: text("company_name").notNull(),
   companyType: text("company_type").notNull(),
@@ -263,7 +263,7 @@ export const eventManagers = pgTable("event_managers", {
 });
 
 export const events = pgTable("events", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  id: varchar("id").primaryKey(),
   organizerId: varchar("organizer_id").references(() => users.id),
   managerId: varchar("manager_id").references(() => eventManagers.id),
   title: text("title").notNull(),
@@ -305,7 +305,7 @@ export const events = pgTable("events", {
 
 // Loyalty System
 export const loyaltyProgram = pgTable("loyalty_program", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  id: varchar("id").primaryKey(),
   userId: varchar("user_id").references(() => users.id),
   totalPoints: integer("total_points").default(0),
   currentPoints: integer("current_points").default(0),
@@ -316,7 +316,7 @@ export const loyaltyProgram = pgTable("loyalty_program", {
 });
 
 export const pointsHistory = pgTable("points_history", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  id: varchar("id").primaryKey(),
   userId: varchar("user_id").references(() => users.id),
   loyaltyId: varchar("loyalty_id").references(() => loyaltyProgram.id),
   actionType: text("action_type").notNull(),
@@ -327,7 +327,7 @@ export const pointsHistory = pgTable("points_history", {
 });
 
 export const loyaltyRewards = pgTable("loyalty_rewards", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  id: varchar("id").primaryKey(),
   title: text("title").notNull(),
   description: text("description").notNull(),
   rewardType: text("reward_type").notNull(),
@@ -342,7 +342,7 @@ export const loyaltyRewards = pgTable("loyalty_rewards", {
 });
 
 export const rewardRedemptions = pgTable("reward_redemptions", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  id: varchar("id").primaryKey(),
   userId: varchar("user_id").references(() => users.id),
   rewardId: varchar("reward_id").references(() => loyaltyRewards.id),
   pointsUsed: integer("points_used").notNull(),
@@ -351,9 +351,10 @@ export const rewardRedemptions = pgTable("reward_redemptions", {
   usedAt: timestamp("used_at"),
   createdAt: timestamp("created_at").defaultNow(),
 });
+
 // Real-time Notifications System
 export const notifications = pgTable("notifications", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  id: varchar("id").primaryKey(),
   userId: varchar("user_id").references(() => users.id),
   title: text("title").notNull(),
   message: text("message").notNull(),
@@ -368,7 +369,7 @@ export const notifications = pgTable("notifications", {
 
 // Driver verification documents
 export const driverDocuments = pgTable("driver_documents", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  id: varchar("id").primaryKey(),
   driverId: varchar("driver_id").references(() => users.id).notNull(),
   vehicleRegistrationUrl: text("vehicle_registration_url"),
   drivingLicenseUrl: text("driving_license_url"),
@@ -388,7 +389,7 @@ export const driverDocuments = pgTable("driver_documents", {
 
 // Hotel partnership proposals system
 export const partnershipProposals = pgTable("partnership_proposals", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  id: varchar("id").primaryKey(),
   hotelId: varchar("hotel_id").references(() => accommodations.id).notNull(),
   title: text("title").notNull(),
   description: text("description").notNull(),
@@ -423,7 +424,7 @@ export const partnershipProposals = pgTable("partnership_proposals", {
 
 // Tabela de junção para aplicações de motoristas
 export const partnershipApplications = pgTable("partnership_applications", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  id: varchar("id").primaryKey(),
   proposalId: varchar("proposal_id")
     .references(() => partnershipProposals.id)
     .notNull(),
@@ -442,7 +443,7 @@ export const partnershipApplications = pgTable("partnership_applications", {
 
 // Hotel rooms management
 export const hotelRooms = pgTable("hotel_rooms", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  id: varchar("id").primaryKey(),
   accommodationId: varchar("accommodation_id").references(() => accommodations.id).notNull(),
   roomNumber: text("room_number").notNull(),
   roomType: text("room_type").notNull(),
@@ -469,24 +470,22 @@ export const hotelRooms = pgTable("hotel_rooms", {
 
 // Hotels table
 export const hotels = pgTable("hotels", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  id: varchar("id").primaryKey(),
   name: text("name").notNull(),
   address: text("address").notNull(),
-  // ... outras colunas
 });
 
 // Room types table
 export const roomTypes = pgTable("room_types", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  id: varchar("id").primaryKey(),
   hotelId: varchar("hotel_id").references(() => hotels.id),
   type: text("type").notNull(),
   pricePerNight: decimal("price_per_night", { precision: 8, scale: 2 }).notNull(),
-  // ... outras colunas
 });
 
 // Hotel financial reports
 export const hotelFinancialReports = pgTable("hotel_financial_reports", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  id: varchar("id").primaryKey(),
   accommodationId: varchar("accommodation_id").references(() => accommodations.id).notNull(),
   reportDate: timestamp("report_date").notNull(),
   reportType: text("report_type").notNull(),
@@ -495,7 +494,7 @@ export const hotelFinancialReports = pgTable("hotel_financial_reports", {
   serviceRevenue: decimal("service_revenue", { precision: 10, scale: 2 }).default("0.00"),
   totalBookings: integer("total_bookings").default(0),
   confirmedBookings: integer("confirmed_bookings").default(0),
-  cancelledBookings: integer("cancelled_bookings").default(0),
+  cancelledBookings: integer("c cancelled_bookings").default(0),
   noShowBookings: integer("no_show_bookings").default(0),
   totalRooms: integer("total_rooms").notNull(),
   occupiedRooms: integer("occupied_rooms").default(0),
@@ -509,7 +508,7 @@ export const hotelFinancialReports = pgTable("hotel_financial_reports", {
 
 // System settings table
 export const systemSettings = pgTable("system_settings", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  id: varchar("id").primaryKey(),
   key: varchar("key").notNull().unique(),
   value: text("value").notNull(),
   description: text("description"),

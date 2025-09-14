@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { db } from '../../db';
 import { users } from '../../shared/database-schema';
-import { count } from 'drizzle-orm';
+import { sql } from 'drizzle-orm'; // ✅ CORREÇÃO: Importação correta
 
 const router = Router();
 
@@ -10,8 +10,8 @@ router.get('/', async (req, res) => {
   try {
     const startTime = Date.now();
     
-    // Testar conexão com banco de dados
-    const [userCount] = await db.select({ count: count() }).from(users);
+    // ✅ CORREÇÃO: Usar sql`count(*)` em vez de count()
+    const [userCount] = await db.select({ count: sql`count(*)` }).from(users);
     
     const responseTime = Date.now() - startTime;
     
@@ -43,7 +43,7 @@ router.get('/', async (req, res) => {
       status: 'ERROR',
       message: 'Falha no health check',
       timestamp: new Date().toISOString(),
-      error: errorMessage, // ✅ CORREÇÃO: Usar errorMessage em vez de error.message
+      error: errorMessage,
       services: {
         api: 'unhealthy',
         database: 'unhealthy',
@@ -63,9 +63,9 @@ router.get('/detailed', async (req, res) => {
       disk: false
     };
 
-    // Testar banco de dados
+    // ✅ CORREÇÃO: Usar sql`count(*)` em vez de count()
     try {
-      await db.select({ count: count() }).from(users);
+      await db.select({ count: sql`count(*)` }).from(users);
       checks.database = true;
     } catch (dbError) {
       console.error('Database check failed:', dbError);
@@ -114,7 +114,7 @@ router.get('/detailed', async (req, res) => {
       status: 'ERROR',
       message: 'Falha no health check detalhado',
       timestamp: new Date().toISOString(),
-      error: errorMessage // ✅ CORREÇÃO: Usar errorMessage em vez de error.message
+      error: errorMessage
     });
   }
 });

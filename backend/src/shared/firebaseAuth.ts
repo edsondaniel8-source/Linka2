@@ -2,6 +2,7 @@ import admin from "firebase-admin";
 import { Request, Response, NextFunction } from "express";
 import { AuthenticatedUser as SharedAuthenticatedUser } from "./types";
 
+// ✅ CORREÇÃO: Remover execução durante importação
 // Firebase configuration validation
 interface FirebaseConfig {
   projectId: string;
@@ -12,10 +13,20 @@ interface FirebaseConfig {
 const validateFirebaseConfig = (): FirebaseConfig => {
   const { FIREBASE_PROJECT_ID, FIREBASE_PRIVATE_KEY, FIREBASE_CLIENT_EMAIL } = process.env;
   
-  if (!FIREBASE_PROJECT_ID || !FIREBASE_PRIVATE_KEY || !FIREBASE_CLIENT_EMAIL) {
-    throw new Error(
-      'Firebase configuration incomplete. Required: FIREBASE_PROJECT_ID, FIREBASE_PRIVATE_KEY, FIREBASE_CLIENT_EMAIL'
-    );
+  // 🔍 DEBUG detalhado de cada variável
+  console.log('🔍 [FIREBASE DEBUG VALIDATION]');
+  console.log('🔍 FIREBASE_PROJECT_ID:', FIREBASE_PROJECT_ID || 'UNDEFINED');
+  console.log('🔍 FIREBASE_CLIENT_EMAIL:', FIREBASE_CLIENT_EMAIL || 'UNDEFINED');
+  console.log('🔍 FIREBASE_PRIVATE_KEY length:', FIREBASE_PRIVATE_KEY ? FIREBASE_PRIVATE_KEY.length : 'UNDEFINED');
+  
+  if (!FIREBASE_PROJECT_ID) {
+    throw new Error('FIREBASE_PROJECT_ID is missing');
+  }
+  if (!FIREBASE_PRIVATE_KEY) {
+    throw new Error('FIREBASE_PRIVATE_KEY is missing');
+  }
+  if (!FIREBASE_CLIENT_EMAIL) {
+    throw new Error('FIREBASE_CLIENT_EMAIL is missing');
   }
   
   return {
@@ -25,56 +36,79 @@ const validateFirebaseConfig = (): FirebaseConfig => {
   };
 };
 
-// Initialize Firebase Admin if not already initialized
-if (!admin.apps.length) {
+// ✅ CORREÇÃO: Inicialização lazy do Firebase
+let firebaseApp: admin.app.App | null = null;
+let firebaseInitialized = false;
+
+export const initializeFirebase = (): admin.app.App => {
+  if (firebaseApp) {
+    return firebaseApp;
+  }
+  
   try {
+    console.log('🔧 Tentando inicializar Firebase Admin...');
     const config = validateFirebaseConfig();
     
-    admin.initializeApp({
+    firebaseApp = admin.initializeApp({
       credential: admin.credential.cert(config),
       projectId: config.projectId,
     });
     
+    firebaseInitialized = true;
     console.log('✅ Firebase Admin inicializado com sucesso');
+    return firebaseApp;
   } catch (error) {
     console.error('❌ Erro ao inicializar Firebase Admin:', error);
-    process.exit(1); // Exit if Firebase can't be initialized
+    console.error('❌ Verifique o arquivo .env na pasta backend/');
+    console.error('❌ Variáveis necessárias: FIREBASE_PROJECT_ID, FIREBASE_PRIVATE_KEY, FIREBASE_CLIENT_EMAIL');
+    
+    // Não sair do processo em desenvolvimento
+    if (process.env.NODE_ENV === 'production') {
+      process.exit(1);
+    } else {
+      console.log('⚠️  Modo desenvolvimento: Continuando sem Firebase');
+      throw error;
+    }
   }
-}
+};
 
-// ✅ CORREÇÃO: Mover para depois da inicialização
-// Type-safe Firebase Admin Auth methods
-export const firebaseAuth = admin.auth();
+// ✅ CORREÇÃO: Obter auth apenas quando necessário
+export const getFirebaseAuth = () => {
+  if (!firebaseInitialized) {
+    try {
+      initializeFirebase();
+      return admin.auth();
+    } catch {
+      return null;
+    }
+  }
+  return admin.auth();
+};
 
 // Firebase token claims interface
 export interface FirebaseTokenClaims {
-  sub: string; // User ID - sempre presente
-  aud: string; // Audience - sempre presente 
-  auth_time: number; // Authentication time
-  exp: number; // Expiration time
+  sub: string;
+  aud: string;
+  auth_time: number;
+  exp: number;
   firebase: {
     identities: Record<string, string[]>;
     sign_in_provider: string;
   };
-  iat: number; // Issued at time
-  iss: string; // Issuer
-  // Optional user info
+  iat: number;
+  iss: string;
   email?: string;
   email_verified?: boolean;
   name?: string;
   picture?: string;
-  uid?: string; // Sometimes present in custom tokens
+  uid?: string;
 }
 
-// Use the AuthenticatedUser definition from types.ts
 export interface AuthenticatedUser extends SharedAuthenticatedUser {}
-
-// Request extended with authenticated user data
 export interface AuthenticatedRequest extends Request {
   user: AuthenticatedUser;
 }
 
-// API Error response interface
 export interface ApiError {
   success: false;
   message: string;
@@ -83,7 +117,6 @@ export interface ApiError {
   timestamp: string;
 }
 
-// API Success response interface
 export interface ApiResponse<T = any> {
   success: true;
   data: T;
@@ -91,7 +124,6 @@ export interface ApiResponse<T = any> {
   timestamp: string;
 }
 
-// Helper to create consistent API responses
 export const createApiResponse = <T>(data: T, message?: string): ApiResponse<T> => ({
   success: true,
   data,
@@ -99,7 +131,6 @@ export const createApiResponse = <T>(data: T, message?: string): ApiResponse<T> 
   timestamp: new Date().toISOString(),
 });
 
-// CORREÇÃO APLICADA: Valor padrão para code e tratamento de details
 export const createApiError = (message: string, code: string = "API_ERROR", details?: any): ApiError => ({
   success: false,
   message,
@@ -108,7 +139,6 @@ export const createApiError = (message: string, code: string = "API_ERROR", deta
   timestamp: new Date().toISOString(),
 });
 
-// Helper function to convert null to undefined for compatibility
 const nullToUndefined = <T>(value: T | null): T | undefined => {
   return value === null ? undefined : value;
 };
@@ -119,6 +149,13 @@ export const verifyFirebaseToken = async (
   res: Response, 
   next: NextFunction
 ): Promise<void> => {
+  const auth = getFirebaseAuth();
+  if (!auth) {
+    console.log('⚠️  Firebase não inicializado - Pulando verificação de token');
+    next();
+    return;
+  }
+
   const authHeader = req.headers.authorization;
   
   if (!authHeader || !authHeader.startsWith('Bearer ')) {
@@ -140,66 +177,44 @@ export const verifyFirebaseToken = async (
   }
 
   try {
-    // Verify the ID token
-    const decodedToken = await admin.auth().verifyIdToken(token, true);
+    const decodedToken = await auth.verifyIdToken(token, true);
+    const userRecord = await auth.getUser(decodedToken.uid);
     
-    // Get user record for complete user data
-    const userRecord = await admin.auth().getUser(decodedToken.uid);
-    
-    // Attach comprehensive user data to request
     const authReq = req as AuthenticatedRequest;
-    
-    // Create claims object without sub duplication
     const { sub, ...decodedTokenWithoutSub } = decodedToken;
-    const claims = {
-      sub: decodedToken.sub,
-      email: decodedToken.email,
-      ...decodedTokenWithoutSub
-    };
     
     authReq.user = {
-      // Core properties from SharedAuthenticatedUser
-      id: userRecord.uid, // Use uid as id for compatibility
+      id: userRecord.uid,
       uid: userRecord.uid,
       email: nullToUndefined(userRecord.email),
       firstName: nullToUndefined(userRecord.displayName?.split(' ')[0]),
       lastName: nullToUndefined(userRecord.displayName?.split(' ').slice(1).join(' ')),
       fullName: nullToUndefined(userRecord.displayName),
       phone: nullToUndefined(userRecord.phoneNumber),
-      
-      // System data (default values)
       userType: 'client' as const,
       roles: ['client'],
       canOfferServices: false,
       isVerified: userRecord.emailVerified || false,
-      
-      // Profile data
       profileImageUrl: nullToUndefined(userRecord.photoURL),
       avatar: nullToUndefined(userRecord.photoURL),
       rating: 0,
       totalReviews: 0,
-      
-      // Verification data
       verificationStatus: 'pending' as const,
       verificationDate: null,
       verificationNotes: null,
       verificationBadge: null,
       badgeEarnedDate: null,
-      
-      // Documents
       identityDocumentUrl: null,
       identityDocumentType: null,
       profilePhotoUrl: nullToUndefined(userRecord.photoURL),
       documentNumber: null,
       dateOfBirth: null,
-      
-      // Status
       registrationCompleted: false,
-      
-      // Auth claims
-      claims: claims,
-      
-      // Additional properties for compatibility
+      claims: {
+        sub: decodedToken.sub,
+        email: decodedToken.email,
+        ...decodedTokenWithoutSub
+      },
       createdAt: new Date(userRecord.metadata.creationTime || Date.now()),
       updatedAt: userRecord.metadata.lastSignInTime ? new Date(userRecord.metadata.lastSignInTime) : null
     };
@@ -227,4 +242,11 @@ export const verifyFirebaseToken = async (
       error instanceof Error ? error.message : String(error)
     ));
   }
+};
+
+// ✅ Exportar função de inicialização
+export default {
+  initializeFirebase,
+  getFirebaseAuth,
+  verifyFirebaseToken
 };

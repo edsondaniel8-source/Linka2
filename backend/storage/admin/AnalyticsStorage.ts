@@ -1,4 +1,4 @@
-import { eq, and, gte, lte, desc, sql, count, sum } from 'drizzle-orm';
+import { sql } from "drizzle-orm";
 import { db } from '../../db';
 import { users, rides, accommodations, bookings, ratings } from '../../shared/schema';
 import { 

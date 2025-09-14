@@ -1,8 +1,9 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { db, pool } from '../db';
+import { db } from '../db';
 import { rides, bookings } from '../shared/database-schema';
-import { eq, and, gte, like, desc, sql } from 'drizzle-orm';
+import { eq, and, gte, like, desc } from 'drizzle-orm';
+import { v4 as uuidv4 } from 'uuid'; // ← IMPORT DO UUID
 
 const router = Router();
 
@@ -44,7 +45,7 @@ router.post('/create', async (req, res) => {
     const [newRide] = await db
       .insert(rides)
       .values({
-        id: sql`gen_random_uuid()`,
+        id: uuidv4(), // ← UUID GERADO NO CÓDIGO
         type: rideData.type || 'sedan',
         fromAddress: rideData.fromAddress,
         toAddress: rideData.toAddress,
@@ -79,8 +80,7 @@ router.get('/search', async (req, res) => {
   try {
     // 🚨 DEBUG: Verificar conexão antes da query
     console.log('🔧 [SEARCH DEBUG] DATABASE_URL existe:', !!process.env.DATABASE_URL);
-    console.log('🔧 [SEARCH DEBUG] Database pool status:', pool ? 'CRIADO' : 'ERRO');
-    
+     
     const { from, to, passengers = 1 } = searchRidesSchema.parse({
       from: req.query.from,
       to: req.query.to,
@@ -113,7 +113,7 @@ router.get('/search', async (req, res) => {
 
     // Transformar para formato compatível com frontend
     const ridesFormatted = results.map(ride => ({
-      id: parseInt(ride.id) || ride.id, // Compatibilidade com IDs
+      id: ride.id, // ← AGORA É STRING (UUID)
       fromAddress: ride.fromAddress || '',
       toAddress: ride.toAddress || '',
       departureDate: ride.departureDate?.toISOString() || '',
@@ -169,7 +169,7 @@ router.post('/book', async (req, res) => {
     const [newBooking] = await db
       .insert(bookings)
       .values({
-        id: sql`gen_random_uuid()`,
+        id: uuidv4(), // ← UUID GERADO NO CÓDIGO
         userId: bookingData.passengerId,
         type: 'ride',
         status: 'confirmed',
@@ -207,7 +207,7 @@ router.get('/health', (req, res) => {
     status: 'ok',
     system: 'Link-A Drizzle API',
     timestamp: new Date().toISOString(),
-    database: 'PostgreSQL + Drizzle ORM'
+    database: 'SQLite + Drizzle ORM' // ← ATUALIZADO
   });
 });
 

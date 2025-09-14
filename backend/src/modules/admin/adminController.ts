@@ -3,7 +3,7 @@ import { verifyFirebaseToken, type AuthenticatedRequest } from "../../../src/sha
 import { storage } from "../../../storage";
 import { db } from "../../../db";
 import { users, rides, accommodations, bookings } from "../../../shared/schema";
-import { sql, eq, count, sum, desc, and, gte, like, or } from "drizzle-orm";
+import { sql } from "drizzle-orm";
 
 const router = Router();
 

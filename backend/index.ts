@@ -1,21 +1,31 @@
+// ✅ CORREÇÃO: DOTENV DEVE SER A PRIMEIRA COISA NO ARQUIVO!
 import { config } from 'dotenv';
+import path from 'path';
+import { fileURLToPath } from 'url';
 
-// ✅ CORREÇÃO: Carregar variáveis de ambiente em TODOS os ambientes
-if (process.env.NODE_ENV === 'production') {
-  // Produção: carregar do arquivo .env explicitamente
-  config({ path: '.env' });
-  console.log('🌍 [PRODUCTION] Variáveis de ambiente carregadas do .env');
-} else {
-  // Desenvolvimento: carregar normalmente
-  config();
-  console.log('🌍 [DEVELOPMENT] Variáveis de ambiente carregadas');
-}
+// ✅ OBTER CAMINHO ABSOLUTO ANTES DE TUDO
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const envPath = path.resolve(__dirname, '.env');
 
+// ✅ CARREGAR .env IMEDIATAMENTE - EM TODOS OS AMBIENTES
+console.log('🔍 [DOTENV] Tentando carregar .env de:', envPath);
+config({ path: envPath });
+
+// ✅ DEBUG DAS VARIÁVEIS CARREGADAS
+console.log('🌍 [ENV] NODE_ENV:', process.env.NODE_ENV || 'development');
+console.log('🔍 [ENV] FIREBASE_PROJECT_ID:', process.env.FIREBASE_PROJECT_ID ? 'EXISTE' : 'NÃO EXISTE');
+console.log('🔍 [ENV] FIREBASE_CLIENT_EMAIL:', process.env.FIREBASE_CLIENT_EMAIL ? 'EXISTE' : 'NÃO EXISTE');
+console.log('🔍 [ENV] FIREBASE_PRIVATE_KEY:', process.env.FIREBASE_PRIVATE_KEY ? 'EXISTE' : 'NÃO EXISTE');
+console.log('🔍 [ENV] DATABASE_URL:', process.env.DATABASE_URL ? 'EXISTE' : 'NÃO EXISTE');
+
+// ✅ AGORA IMPORTAR O RESTO
 import express from "express";
 import cors from "cors";
-import path from "path";
 import fs from "fs";
-import { fileURLToPath } from "url";
+
+// ✅ CORREÇÃO: Importar e inicializar Firebase APÓS dotenv
+import { initializeFirebase } from "./src/shared/firebaseAuth";
 
 // Import routes function
 import { registerRoutes } from "./routes/index";
@@ -23,9 +33,13 @@ import { registerRoutes } from "./routes/index";
 const app = express();
 const PORT = process.env.PORT ? parseInt(process.env.PORT, 10) : 3001;
 
-// Get directory name for ES modules
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
+// ✅ CORREÇÃO: Inicializar Firebase explicitamente
+try {
+  initializeFirebase();
+  console.log('✅ Firebase inicializado com sucesso após dotenv');
+} catch (error) {
+  console.log('⚠️  Firebase não inicializado, continuando sem autenticação');
+}
 
 // Middleware - CORS configurado para Railway e desenvolvimento
 app.use(

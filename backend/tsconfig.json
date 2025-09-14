@@ -23,6 +23,7 @@
   "include": [
     "**/*.ts",
     "**/*.tsx",
+    "**/*.d.ts", // ✅ ADICIONADO: Incluir arquivos de declaração
     "shared/**/*",
     "src/types/**/*"
   ],
